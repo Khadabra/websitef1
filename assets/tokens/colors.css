@@ -1,0 +1,25 @@
+/*
+ * Hyundai Group F1 Concept - Color Palette Tokens
+ * Extracted from user-provided color palette reference sheet.
+ * Note: Per project brief v2, colors remain preliminary concept tokens.
+ */
+
+:root {
+  /* Primary Colors */
+  --hyundai-blue: #081F48;
+  --core-black: #000000;
+  --racing-red: #E73B24;
+
+  /* Supporting Colors */
+  --light-ice-white: #F2F4F8;
+  --metallic-gray: #A8B2C1;
+  --slate-gray: #4A5568;
+
+  /* Semantic Aliases */
+  --color-primary: var(--hyundai-blue);
+  --color-core: var(--core-black);
+  --color-accent: var(--racing-red);
+  --color-surface-light: var(--light-ice-white);
+  --color-muted: var(--metallic-gray);
+  --color-surface-slate: var(--slate-gray);
+}

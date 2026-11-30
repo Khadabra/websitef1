@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-hyundai-blue: #081F48;
+  --color-core-black: #000000;
+  --color-racing-red: #E73B24;
+  --color-ice-white: #F2F4F8;
+  --color-metallic-gray: #A8B2C1;
+  --color-slate-gray: #4A5568;
+}
+
+:root {
+  --hyundai-blue: #081F48;
+  --core-black: #000000;
+  --racing-red: #E73B24;
+  --light-ice-white: #F2F4F8;
+  --metallic-gray: #A8B2C1;
+  --slate-gray: #4A5568;
+
+  --bg-dark: #000000;
+  --bg-navy: #081F48;
+  --bg-light: #F2F4F8;
+  --ink-dark: #081F48;
+  --ink-black: #000000;
+  --ink-light: #F2F4F8;
+  --border-dark: rgba(8, 31, 72, 0.14);
+  --border-light: rgba(242, 244, 248, 0.14);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-dark);
+    color: var(--ink-light);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-dark);
+    color: var(--ink-light);
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: var(--racing-red);
+    color: var(--light-ice-white);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle architectural grid overlay used sparingly on technical sections */
+.bg-tech-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(242, 244, 248, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 244, 248, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.bg-tech-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(8, 31, 72, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(8, 31, 72, 0.05) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Partner ticker horizontal animation */
+@keyframes ticker-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  animation: ticker-scroll 34s linear infinite;
+}
+
+.ticker-wrap:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+/* Auto-progress bar for active partner tab */
+@keyframes partner-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.partner-progress-bar {
+  transform-origin: left center;
+  animation: partner-progress linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .ticker-track,
+  .partner-progress-bar {
+    animation: none !important;
+  }
+}

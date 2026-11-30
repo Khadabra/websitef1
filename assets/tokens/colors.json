@@ -1,0 +1,42 @@
+{
+  "primary": {
+    "hyundaiBlue": {
+      "hex": "#081F48",
+      "label": "Hyundai Blue",
+      "role": "Primary",
+      "cssVar": "--hyundai-blue"
+    },
+    "coreBlack": {
+      "hex": "#000000",
+      "label": "Core Black",
+      "role": "Core",
+      "cssVar": "--core-black"
+    },
+    "racingRed": {
+      "hex": "#E73B24",
+      "label": "Racing Red",
+      "role": "Accent",
+      "cssVar": "--racing-red"
+    }
+  },
+  "supporting": {
+    "lightIceWhite": {
+      "hex": "#F2F4F8",
+      "label": "Light Ice White",
+      "role": "Supporting",
+      "cssVar": "--light-ice-white"
+    },
+    "metallicGray": {
+      "hex": "#A8B2C1",
+      "label": "Metallic Silver/Gray",
+      "role": "Supporting",
+      "cssVar": "--metallic-gray"
+    },
+    "slateGray": {
+      "hex": "#4A5568",
+      "label": "Dark Slate Gray",
+      "role": "Supporting",
+      "cssVar": "--slate-gray"
+    }
+  }
+}
