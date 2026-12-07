@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/**
- * Optional, strictly user-activated ambient soundscape using Web Audio API.
- * Never autoplays; starts only after explicit user interaction.
- */
 export function useAmbientAudio() {
   const [enabled, setEnabled] = useState(false);
   const ctxRef = useRef<AudioContext | null>(null);
@@ -25,20 +21,21 @@ export function useAmbientAudio() {
     }
 
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!ctxRef.current) {
         const ctx = new AudioCtx();
         const master = ctx.createGain();
         master.gain.value = 0.0001;
         master.connect(ctx.destination);
 
-        // Subtle low wind-tunnel / pitlane harmonic pad
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
         const filter = ctx.createBiquadFilter();
 
         osc1.type = 'sawtooth';
-        osc1.frequency.value = 55; // A1 low mechanical resonance
+        osc1.frequency.value = 55;
         osc2.type = 'sine';
         osc2.frequency.value = 110.2;
 

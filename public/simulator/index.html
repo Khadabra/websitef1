@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>HYUNDAI RACING EXPERIENCE</title>
+  <link rel="icon" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="modulepreload" href="./src/main.js">
+</head>
+<body>
+  <div id="hyundai-racing-root" data-phase="loading" data-camera="chase">
+    <canvas id="racing-canvas" aria-label="Hyundai Racing Experience 3D Viewport"></canvas>
+    <div id="hrx-speed-vignette" class="hrx-speed-vignette" aria-hidden="true"></div>
+
+    <!-- Loading screen -->
+    <div id="hrx-loading" class="hrx-overlay hrx-loading" role="status" aria-live="polite">
+      <div class="hrx-loading-inner">
+        <div class="hrx-brand-mark" aria-hidden="true">H<span>N</span></div>
+        <h1 class="hrx-loading-title">HYUNDAI RACING EXPERIENCE</h1>
+        <p id="hrx-loading-status" class="hrx-loading-sub">Initializing twilight Grand Prix circuit and telemetry systems...</p>
+        <div class="hrx-progress-track" aria-hidden="true"><div id="hrx-progress-fill" class="hrx-progress-fill"></div></div>
+      </div>
+    </div>
+
+    <!-- Error fallback -->
+    <div id="hrx-error" class="hrx-overlay hrx-modal-backdrop" role="alertdialog" aria-labelledby="hrx-error-title" hidden>
+      <div class="hrx-panel hrx-panel-compact">
+        <h2 id="hrx-error-title" class="hrx-panel-title">3D Renderer Unavailable</h2>
+        <p id="hrx-error-msg" class="hrx-panel-copy">WebGL could not be initialized in this browser context.</p>
+        <div class="hrx-btn-row">
+          <button type="button" id="hrx-error-retry" class="hrx-btn hrx-btn-primary">Reload Experience</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Menu (Garage Showcase Overlay) -->
+    <header id="hrx-menu" class="hrx-menu" aria-label="Main Menu" hidden>
+      <div class="hrx-menu-top">
+        <div class="hrx-identity">
+          <div class="hrx-emblem" aria-hidden="true">HN</div>
+          <div class="hrx-identity-text">
+            <span class="hrx-division">HYUNDAI MOTORSPORT F1 DIVISION</span>
+            <h1 class="hrx-hero-title">HYUNDAI RACING EXPERIENCE</h1>
+          </div>
+        </div>
+        <div class="hrx-menu-utility">
+          <button type="button" id="hrx-menu-audio" class="hrx-icon-btn hrx-chamfer" aria-label="Toggle Audio" aria-pressed="false">
+            <span id="hrx-menu-audio-label">Audio: On</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hrx-menu-bottom">
+        <div class="hrx-menu-info">
+          <div class="hrx-mode-header">
+            <span class="hrx-mode-tag">TWILIGHT GRAND PRIX</span>
+            <span class="hrx-circuit-name">SEOUL NIGHT CIRCUIT · 6-CAR GRID</span>
+          </div>
+          <p class="hrx-menu-desc">Pilot #27 Lee Jeong-Woo against teammate #28 Kim Hyun-Seok and 4 rival F1 entries under floodlit twilight conditions.</p>
+          <dl class="hrx-best-strip hrx-chamfer" aria-label="Session Record">
+            <div>
+              <dt>Personal Best</dt>
+              <dd id="hrx-menu-best" class="hrx-mono">--:--.---</dd>
+            </div>
+            <div>
+              <dt>Active Camera</dt>
+              <dd id="hrx-menu-cam-label">Chase</dd>
+            </div>
+            <div>
+              <dt>Graphics</dt>
+              <dd id="hrx-menu-gfx-label">Medium</dd>
+            </div>
+          </dl>
+          <div id="hrx-menu-strategy" class="hrx-strategy-row hrx-chamfer" aria-label="Race Strategy Setup">
+            <div class="hrx-strategy-group">
+              <span class="hrx-strategy-lbl">TYRE COMPOUND</span>
+              <div class="hrx-strategy-pills" role="group" aria-label="Tyre Compound">
+                <button type="button" class="hrx-strat-btn" data-compound="soft"><i class="hrx-dot-soft" aria-hidden="true"></i>Soft</button>
+                <button type="button" class="hrx-strat-btn is-selected" data-compound="medium"><i class="hrx-dot-med" aria-hidden="true"></i>Medium</button>
+                <button type="button" class="hrx-strat-btn" data-compound="hard"><i class="hrx-dot-hard" aria-hidden="true"></i>Hard</button>
+              </div>
+            </div>
+            <div class="hrx-strategy-group">
+              <span class="hrx-strategy-lbl">TRACK CONDITION</span>
+              <div class="hrx-strategy-pills" role="group" aria-label="Track Condition">
+                <button type="button" class="hrx-strat-btn is-selected" data-cond="dry">Dry Dusk</button>
+                <button type="button" class="hrx-strat-btn" data-cond="wet">Wet Floodlit</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <nav class="hrx-menu-actions" aria-label="Primary Actions">
+          <button type="button" id="hrx-start-race" class="hrx-btn hrx-btn-primary hrx-btn-lg hrx-chamfer">START RACE</button>
+          <div class="hrx-menu-secondary">
+            <button type="button" id="hrx-select-camera" class="hrx-btn hrx-btn-secondary hrx-chamfer">SELECT CAMERA</button>
+            <button type="button" id="hrx-open-controls" class="hrx-btn hrx-btn-secondary hrx-chamfer">CONTROLS</button>
+            <button type="button" id="hrx-open-settings" class="hrx-btn hrx-btn-secondary hrx-chamfer">SETTINGS</button>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <!-- In-Race Pit-Wall Telemetry HUD -->
+    <main id="hrx-hud" class="hrx-hud" aria-label="Race Telemetry" hidden>
+      <div class="hrx-hud-top">
+        <section class="hrx-timing-panel hrx-chamfer" aria-label="Lap Timing">
+          <div class="hrx-pos-block">
+            <span class="hrx-label">POS</span>
+            <strong id="hrx-pos-val" class="hrx-value-lg hrx-mono hrx-accent">6 / 6</strong>
+          </div>
+          <div class="hrx-lap-block">
+            <span class="hrx-label">LAP</span>
+            <strong id="hrx-lap-count" class="hrx-value-lg hrx-mono">1 / 3</strong>
+          </div>
+          <div class="hrx-time-grid">
+            <div class="hrx-time-cell">
+              <span class="hrx-label">CURRENT</span>
+              <span id="hrx-time-current" class="hrx-mono">00:00.000</span>
+            </div>
+            <div class="hrx-time-cell">
+              <span class="hrx-label">PREVIOUS</span>
+              <span id="hrx-time-prev" class="hrx-mono">--:--.---</span>
+            </div>
+            <div class="hrx-time-cell">
+              <span class="hrx-label">BEST</span>
+              <span id="hrx-time-best" class="hrx-mono hrx-accent">--:--.---</span>
+            </div>
+          </div>
+          <div id="hrx-sector-strip" class="hrx-sector-strip" aria-label="Sector Progress">
+            <span data-cp="1" class="hrx-cp">S1</span>
+            <span data-cp="2" class="hrx-cp">S2</span>
+            <span data-cp="3" class="hrx-cp">S3</span>
+            <span data-cp="4" class="hrx-cp">S4</span>
+            <span data-cp="5" class="hrx-cp">S5</span>
+          </div>
+        </section>
+
+        <div class="hrx-center-alerts">
+          <div id="hrx-slipstream-badge" class="hrx-slip-badge hrx-chamfer" hidden>SLIPSTREAM</div>
+          <div id="hrx-status-banner" class="hrx-status-banner hrx-chamfer" role="status" aria-live="polite" hidden></div>
+        </div>
+
+        <div class="hrx-hud-controls">
+          <button type="button" id="hrx-hud-camera" class="hrx-hud-btn hrx-chamfer" aria-label="Switch Camera (C)">
+            <span id="hrx-hud-cam-text">CAM: CHASE</span>
+          </button>
+          <button type="button" id="hrx-hud-reset" class="hrx-hud-btn hrx-chamfer" aria-label="Reset Car (R)">RESET</button>
+          <button type="button" id="hrx-hud-mute" class="hrx-hud-btn hrx-chamfer" aria-label="Mute Audio" aria-pressed="false">SOUND</button>
+          <button type="button" id="hrx-hud-pause" class="hrx-hud-btn hrx-chamfer" aria-label="Pause Race (ESC)">PAUSE</button>
+        </div>
+      </div>
+
+      <!-- 5-Red-Light Start Countdown -->
+      <div id="hrx-countdown" class="hrx-countdown hrx-chamfer" role="status" aria-live="assertive" hidden>
+        <div class="hrx-gantry-lights" aria-hidden="true">
+          <span class="hrx-light" data-idx="0"></span>
+          <span class="hrx-light" data-idx="1"></span>
+          <span class="hrx-light" data-idx="2"></span>
+          <span class="hrx-light" data-idx="3"></span>
+          <span class="hrx-light" data-idx="4"></span>
+        </div>
+        <div id="hrx-countdown-text" class="hrx-countdown-text">READY</div>
+      </div>
+
+      <div class="hrx-hud-bottom">
+        <div class="hrx-track-map-wrap hrx-chamfer" aria-hidden="true">
+          <canvas id="hrx-minimap" width="142" height="104"></canvas>
+        </div>
+
+        <section class="hrx-telemetry-cluster hrx-chamfer" aria-label="Vehicle Telemetry">
+          <div class="hrx-rpm-bar" aria-label="Engine RPM">
+            <div class="hrx-rpm-segments" id="hrx-rpm-segments"></div>
+            <div class="hrx-rpm-meta">
+              <span class="hrx-label">V6 HYBRID · F1 COCKPIT</span>
+              <span id="hrx-rpm-val" class="hrx-mono">3800</span>
+            </div>
+          </div>
+
+          <div class="hrx-cockpit-grid">
+            <div class="hrx-dial-wrap">
+              <svg viewBox="0 0 200 200" class="hrx-dial-svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="hrx-tach-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#22C55E" />
+                    <stop offset="58%" stop-color="#F59E0B" />
+                    <stop offset="86%" stop-color="#E73B24" />
+                    <stop offset="100%" stop-color="#FF5C42" />
+                  </linearGradient>
+                </defs>
+                <circle cx="100" cy="100" r="94" fill="#050b16" stroke="rgba(242,244,248,0.14)" stroke-width="1.5" />
+                <circle cx="100" cy="100" r="89" fill="none" stroke="rgba(231,59,36,0.2)" stroke-width="1" stroke-dasharray="2 4" />
+                <!-- 250deg arc (R=78, circum=490.09, arc=340.34; -125deg..+125deg) -->
+                <path d="M 36.11 144.74 A 78 78 0 1 1 163.89 144.74" fill="none" stroke="rgba(242,244,248,0.1)" stroke-width="9" />
+                <!-- Redline sector (~11k..12.5k) -->
+                <path d="M 164.1 55.4 A 78 78 0 0 1 163.89 144.74" fill="none" stroke="rgba(231,59,36,0.34)" stroke-width="9" />
+                <path id="hrx-dial-rpm-arc" d="M 36.11 144.74 A 78 78 0 1 1 163.89 144.74" fill="none" stroke="url(#hrx-tach-grad)" stroke-width="9" stroke-dasharray="340.34" stroke-dashoffset="340.34" />
+                <!-- Inner speed track (R=63, arc=274.89) -->
+                <path d="M 48.39 136.14 A 63 63 0 1 1 151.61 136.14" fill="none" stroke="rgba(56,189,248,0.15)" stroke-width="3" />
+                <path id="hrx-dial-spd-arc" d="M 48.39 136.14 A 63 63 0 1 1 151.61 136.14" fill="none" stroke="#38BDF8" stroke-width="3" stroke-dasharray="274.89" stroke-dashoffset="274.89" />
+                <!-- Radial RPM Tick Marks (4..12) -->
+                <g class="hrx-dial-ticks" stroke="#A8B2C1" stroke-width="1.5">
+                  <line x1="34" y1="146" x2="43" y2="140" />
+                  <line x1="20" y1="115" x2="30" y2="113" />
+                  <line x1="20" y1="81" x2="30" y2="83" />
+                  <line x1="36" y1="50" x2="44" y2="57" />
+                  <line x1="65" y1="28" x2="69" y2="38" />
+                  <line x1="100" y1="20" x2="100" y2="30" />
+                  <line x1="135" y1="28" x2="131" y2="38" />
+                  <line x1="164" y1="50" x2="156" y2="57" stroke="#E73B24" />
+                  <line x1="180" y1="81" x2="170" y2="83" stroke="#E73B24" />
+                  <line x1="180" y1="115" x2="170" y2="113" stroke="#E73B24" />
+                  <line x1="166" y1="146" x2="157" y2="140" stroke="#E73B24" />
+                </g>
+                <g id="hrx-dial-needle" style="transform-origin:100px 100px;transform:rotate(-125deg)">
+                  <polygon points="97.8,112 102.2,112 100.8,26 99.2,26" fill="#E73B24" />
+                  <circle cx="100" cy="100" r="6" fill="#1E293B" stroke="#F2F4F8" stroke-width="1.5" />
+                  <circle cx="100" cy="100" r="2.2" fill="#E73B24" />
+                </g>
+              </svg>
+              <div class="hrx-dial-readout">
+                <div class="hrx-speed-box">
+                  <span class="hrx-unit">KM/H</span>
+                  <strong id="hrx-speed-val" class="hrx-mono">0</strong>
+                </div>
+                <div class="hrx-gear-box">
+                  <span id="hrx-gear-mode" class="hrx-label">AUTO</span>
+                  <strong id="hrx-gear-val">N</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="hrx-side-telemetry">
+              <div class="hrx-gforce-wrap" aria-hidden="true" title="G-Force">
+                <div class="hrx-gforce-ring">
+                  <span id="hrx-gforce-dot" class="hrx-gforce-dot"></span>
+                </div>
+                <span class="hrx-label">G-FORCE</span>
+              </div>
+              <div class="hrx-pedals-bar" aria-hidden="true">
+                <div class="hrx-pedal-track"><span class="hrx-pedal-lbl">BRK</span><div class="hrx-pedal-meter"><i id="hrx-brk-bar" class="hrx-brk-fill"></i></div></div>
+                <div class="hrx-pedal-track"><span class="hrx-pedal-lbl">THR</span><div class="hrx-pedal-meter"><i id="hrx-thr-bar" class="hrx-thr-fill"></i></div></div>
+                <div class="hrx-pedal-track"><span class="hrx-pedal-lbl hrx-ers-lbl">ERS</span><div class="hrx-pedal-meter"><i id="hrx-ers-bar" class="hrx-ers-fill"></i></div><span id="hrx-ers-pct" class="hrx-mono hrx-mini-val">85%</span></div>
+                <div class="hrx-pedal-track"><span id="hrx-tyre-lbl" class="hrx-pedal-lbl">MED</span><span id="hrx-tyre-pct" class="hrx-mono hrx-mini-val">100%</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="hrx-touch-controls" class="hrx-touch-controls" aria-label="Touch Driving Controls" hidden>
+        <div class="hrx-touch-left">
+          <button type="button" class="hrx-touch-btn hrx-touch-steer hrx-chamfer" data-control="left" aria-label="Steer Left">&#9664;</button>
+          <button type="button" class="hrx-touch-btn hrx-touch-steer hrx-chamfer" data-control="right" aria-label="Steer Right">&#9654;</button>
+        </div>
+        <div class="hrx-touch-right">
+          <button type="button" class="hrx-touch-btn hrx-touch-ers hrx-chamfer" data-control="ers" aria-label="Deploy ERS Boost">ERS</button>
+          <button type="button" class="hrx-touch-btn hrx-touch-brake hrx-chamfer" data-control="brake" aria-label="Brake">BRAKE</button>
+          <button type="button" class="hrx-touch-btn hrx-touch-accel hrx-chamfer" data-control="accel" aria-label="Accelerate">GAS</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Camera Selector Modal -->
+    <div id="hrx-camera-modal" class="hrx-overlay hrx-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hrx-camera-title" hidden>
+      <div class="hrx-panel hrx-chamfer">
+        <div class="hrx-panel-head">
+          <h2 id="hrx-camera-title" class="hrx-panel-title">SELECT CAMERA</h2>
+          <button type="button" class="hrx-close-btn" data-close="hrx-camera-modal" aria-label="Close Camera Selection">Close</button>
+        </div>
+        <div class="hrx-option-list">
+          <button type="button" class="hrx-option-card" data-cam-pick="chase">
+            <strong>Third-Person Chase</strong>
+            <span>Dynamic follow camera behind the rear wing with speed-responsive FOV (56 to 74 deg).</span>
+          </button>
+          <button type="button" class="hrx-option-card" data-cam-pick="cockpit">
+            <strong>Driver Cockpit</strong>
+            <span>First-person helmet view behind the Halo pylon and live telemetry steering wheel.</span>
+          </button>
+          <button type="button" class="hrx-option-card" data-cam-pick="cinematic">
+            <strong>Trackside Cinematic</strong>
+            <span>Broadcast flyby, sector tracking, and finish-line gantry camera angles.</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls Reference Modal -->
+    <div id="hrx-controls-modal" class="hrx-overlay hrx-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hrx-controls-title" hidden>
+      <div class="hrx-panel hrx-chamfer">
+        <div class="hrx-panel-head">
+          <h2 id="hrx-controls-title" class="hrx-panel-title">CONTROLS</h2>
+          <button type="button" class="hrx-close-btn" data-close="hrx-controls-modal" aria-label="Close Controls">Close</button>
+        </div>
+        <div class="hrx-controls-grid">
+          <div class="hrx-control-group">
+            <h3>Desktop Keyboard</h3>
+            <dl class="hrx-key-list">
+              <div><dt><kbd>W</kbd> / <kbd>Up</kbd></dt><dd>Accelerate</dd></div>
+              <div><dt><kbd>S</kbd> / <kbd>Down</kbd></dt><dd>Brake / Reverse</dd></div>
+              <div><dt><kbd>A</kbd> / <kbd>Left</kbd></dt><dd>Steer Left</dd></div>
+              <div><dt><kbd>D</kbd> / <kbd>Right</kbd></dt><dd>Steer Right</dd></div>
+              <div><dt><kbd>E</kbd> / <kbd>Q</kbd></dt><dd>Manual Shift Up / Down</dd></div>
+              <div><dt><kbd>M</kbd></dt><dd>Toggle Auto / Manual Gearbox</dd></div>
+              <div><dt><kbd>Space</kbd></dt><dd>ERS Boost Deploy</dd></div>
+              <div><dt><kbd>C</kbd></dt><dd>Switch Camera</dd></div>
+              <div><dt><kbd>R</kbd></dt><dd>Reset Vehicle Position</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>Pause Game</dd></div>
+            </dl>
+          </div>
+          <div class="hrx-control-group">
+            <h3>Mobile Touch</h3>
+            <ul class="hrx-touch-summary">
+              <li><strong>Left Side:</strong> Left and Right steering pads</li>
+              <li><strong>Right Side:</strong> Accelerator and Brake pedals</li>
+              <li><strong>Top Bar:</strong> Camera switch, Reset, Sound, and Pause</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="hrx-settings-modal" class="hrx-overlay hrx-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hrx-settings-title" hidden>
+      <div class="hrx-panel hrx-chamfer">
+        <div class="hrx-panel-head">
+          <h2 id="hrx-settings-title" class="hrx-panel-title">SETTINGS</h2>
+          <button type="button" class="hrx-close-btn" data-close="hrx-settings-modal" aria-label="Close Settings">Close</button>
+        </div>
+        <div class="hrx-settings-form">
+          <div class="hrx-setting-row">
+            <span id="hrx-gfx-label">Graphics Quality</span>
+            <div class="hrx-segmented" role="group" aria-labelledby="hrx-gfx-label">
+              <button type="button" class="hrx-seg-btn" data-gfx="low">Low</button>
+              <button type="button" class="hrx-seg-btn" data-gfx="medium">Medium</button>
+              <button type="button" class="hrx-seg-btn" data-gfx="high">High</button>
+            </div>
+          </div>
+          <div class="hrx-setting-row">
+            <label for="hrx-laps-select">Race Distance</label>
+            <select id="hrx-laps-select" class="hrx-select">
+              <option value="3">3 Laps</option>
+              <option value="5">5 Laps</option>
+              <option value="1">1 Hot Lap</option>
+            </select>
+          </div>
+          <div class="hrx-setting-row">
+            <label for="hrx-volume-range">Master Volume (<span id="hrx-volume-pct">75%</span>)</label>
+            <input id="hrx-volume-range" type="range" min="0" max="100" value="75" class="hrx-range">
+          </div>
+          <div class="hrx-setting-row">
+            <label for="hrx-settings-mute-btn">Audio Mute</label>
+            <button type="button" id="hrx-settings-mute-btn" class="hrx-btn hrx-btn-secondary hrx-btn-sm" aria-pressed="false">Unmuted</button>
+          </div>
+          <div class="hrx-setting-row">
+            <label for="hrx-touch-select">On-Screen Touch Pedals</label>
+            <select id="hrx-touch-select" class="hrx-select">
+              <option value="auto">Auto (Touch Devices)</option>
+              <option value="on">Always On</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="hrx-setting-row">
+            <span>Personal Best Record</span>
+            <button type="button" id="hrx-clear-best" class="hrx-btn hrx-btn-danger-outline hrx-btn-sm">Reset Best Lap</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal with Live Standings -->
+    <div id="hrx-pause-modal" class="hrx-overlay hrx-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hrx-pause-title" hidden>
+      <div class="hrx-panel hrx-chamfer">
+        <h2 id="hrx-pause-title" class="hrx-panel-title">SESSION PAUSED</h2>
+        <p class="hrx-panel-copy">Telemetry and lap timing are suspended.</p>
+        <div id="hrx-pause-standings" class="hrx-standings-list" aria-label="Current Race Order"></div>
+        <div class="hrx-btn-stack">
+          <button type="button" id="hrx-resume-btn" class="hrx-btn hrx-btn-primary hrx-chamfer">RESUME RACE</button>
+          <button type="button" id="hrx-pause-restart" class="hrx-btn hrx-btn-secondary hrx-chamfer">RESTART SESSION</button>
+          <button type="button" id="hrx-pause-settings" class="hrx-btn hrx-btn-secondary hrx-chamfer">SETTINGS</button>
+          <button type="button" id="hrx-pause-menu" class="hrx-btn hrx-btn-ghost hrx-chamfer">RETURN TO MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Race Results Modal -->
+    <div id="hrx-results-modal" class="hrx-overlay hrx-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hrx-results-title" hidden>
+      <div class="hrx-panel hrx-chamfer">
+        <div class="hrx-results-head">
+          <span class="hrx-mode-tag">GRAND PRIX COMPLETE</span>
+          <h2 id="hrx-results-title" class="hrx-panel-title">CLASSIFICATION &amp; TELEMETRY</h2>
+        </div>
+        <dl class="hrx-results-stats">
+          <div>
+            <dt>Finish Pos</dt>
+            <dd id="hrx-res-pos" class="hrx-mono hrx-accent">P1 / 6</dd>
+          </div>
+          <div>
+            <dt>Final Lap</dt>
+            <dd id="hrx-res-final" class="hrx-mono">--:--.---</dd>
+          </div>
+          <div>
+            <dt>Best Valid Lap</dt>
+            <dd id="hrx-res-best" class="hrx-mono hrx-accent">--:--.---</dd>
+          </div>
+          <div>
+            <dt>Laps</dt>
+            <dd id="hrx-res-laps" class="hrx-mono">0 / 3</dd>
+          </div>
+        </dl>
+        <div id="hrx-res-sectors" class="hrx-sector-splits" aria-label="Best Sector Splits"></div>
+        <div id="hrx-res-lap-list" class="hrx-lap-breakdown" aria-label="Lap Times Breakdown"></div>
+        <h3 class="hrx-subhead">Race Classification &amp; Gap vs #28</h3>
+        <div id="hrx-res-leaderboard" class="hrx-standings-list" aria-label="Final Classification"></div>
+        <div class="hrx-btn-row">
+          <button type="button" id="hrx-results-restart" class="hrx-btn hrx-btn-primary hrx-chamfer">RESTART RACE</button>
+          <button type="button" id="hrx-results-menu" class="hrx-btn hrx-btn-secondary hrx-chamfer">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

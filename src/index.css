@@ -2,121 +2,313 @@
 
 @theme {
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-
-  --color-hyundai-blue: #081F48;
-  --color-core-black: #000000;
-  --color-racing-red: #E73B24;
-  --color-ice-white: #F2F4F8;
-  --color-metallic-gray: #A8B2C1;
-  --color-slate-gray: #4A5568;
+  --font-brand: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+  --font-tech: "Chakra Petch", "Space Grotesk", sans-serif;
+  --font-serif-editorial: "Fraunces", Georgia, serif;
+  --font-sans-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono-data: "JetBrains Mono", monospace;
 }
 
 :root {
-  --hyundai-blue: #081F48;
+  --hyundai-blue: #081f48;
   --core-black: #000000;
-  --racing-red: #E73B24;
-  --light-ice-white: #F2F4F8;
-  --metallic-gray: #A8B2C1;
-  --slate-gray: #4A5568;
-
-  --bg-dark: #000000;
-  --bg-navy: #081F48;
-  --bg-light: #F2F4F8;
-  --ink-dark: #081F48;
-  --ink-black: #000000;
-  --ink-light: #F2F4F8;
-  --border-dark: rgba(8, 31, 72, 0.14);
-  --border-light: rgba(242, 244, 248, 0.14);
+  --racing-red: #e73b24;
+  --light-ice-white: #f2f4f8;
+  --metallic-gray: #a8b2c1;
+  --slate-gray: #4a5568;
 }
 
 @layer base {
   html {
-    background-color: var(--bg-dark);
-    color: var(--ink-light);
-    font-family: var(--font-sans);
+    background-color: var(--core-black);
+    color: var(--light-ice-white);
+    font-family: var(--font-sans-body);
+    scroll-behavior: auto;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    scroll-behavior: smooth;
   }
 
   body {
+    background-color: var(--core-black);
+    color: var(--light-ice-white);
     margin: 0;
-    background-color: var(--bg-dark);
-    color: var(--ink-light);
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
-  ::selection {
-    background-color: var(--racing-red);
-    color: var(--light-ice-white);
+  /* Interactive pointer and keyboard focus affordances (R-32, R-39) */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select,
+  label[for],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="switch"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--racing-red);
+    outline-offset: 2px;
   }
 }
 
 .font-display {
   font-family: var(--font-display);
 }
-
+.font-brand {
+  font-family: var(--font-brand);
+}
+.font-tech {
+  font-family: var(--font-tech);
+}
+.font-editorial {
+  font-family: var(--font-serif-editorial);
+}
 .font-mono-data {
-  font-family: var(--font-mono);
+  font-family: var(--font-mono-data);
+  font-variant-numeric: tabular-nums;
+}
+.tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle architectural grid overlay used sparingly on technical sections */
-.bg-tech-grid-dark {
-  background-image:
-    linear-gradient(to right, rgba(242, 244, 248, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(242, 244, 248, 0.04) 1px, transparent 1px);
-  background-size: 64px 64px;
-}
-
-.bg-tech-grid-light {
-  background-image:
-    linear-gradient(to right, rgba(8, 31, 72, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(8, 31, 72, 0.05) 1px, transparent 1px);
-  background-size: 64px 64px;
-}
-
-/* Partner ticker horizontal animation */
-@keyframes ticker-scroll {
+@keyframes marquee-scroll {
   0% {
-    transform: translateX(0);
+    transform: translate(0);
   }
-  100% {
-    transform: translateX(-50%);
+  to {
+    transform: translate(-50%);
+  }
+}
+.animate-marquee-slow {
+  animation: 34s linear infinite marquee-scroll;
+}
+
+.footer-notch-clip {
+  clip-path: polygon(
+    0% 54px,
+    calc(50% - 170px) 54px,
+    calc(50% - 134px) 0%,
+    calc(50% + 134px) 0%,
+    calc(50% + 170px) 54px,
+    100% 54px,
+    100% 100%,
+    0% 100%
+  );
+}
+@media (width <= 767px) {
+  .footer-notch-clip {
+    clip-path: polygon(
+      0% 34px,
+      calc(50% - 92px) 34px,
+      calc(50% - 72px) 0%,
+      calc(50% + 72px) 0%,
+      calc(50% + 92px) 34px,
+      100% 34px,
+      100% 100%,
+      0% 100%
+    );
   }
 }
 
-.ticker-track {
-  animation: ticker-scroll 34s linear infinite;
+.hall-chamfer-card {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+}
+.hall-glare {
+  transform-style: preserve-3d;
+  will-change: transform;
+  position: relative;
+}
+.hall-glare:after {
+  content: "";
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(260px circle at var(--gx, 50%) var(--gy, 50%), rgba(231, 59, 36, 0.22), transparent 60%);
+  transition: opacity 0.3s;
+  position: absolute;
+  inset: 0;
+}
+.hall-glare:hover:after {
+  opacity: 1;
 }
 
-.ticker-wrap:hover .ticker-track {
-  animation-play-state: paused;
+@keyframes brief-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes preview-in {
+  0% {
+    opacity: 0;
+    filter: saturate(0.4);
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+.partner-brief-in {
+  animation: 0.5s cubic-bezier(0.22, 1, 0.36, 1) both brief-in;
+}
+.timeline-preview-in {
+  animation: 0.7s cubic-bezier(0.22, 1, 0.36, 1) both preview-in;
 }
 
-/* Auto-progress bar for active partner tab */
 @keyframes partner-progress {
   0% {
     transform: scaleX(0);
   }
-  100% {
+  to {
     transform: scaleX(1);
   }
 }
+.partner-progress {
+  transform-origin: 0;
+  animation: linear forwards partner-progress;
+}
+@keyframes partner-ticker {
+  0% {
+    transform: translate(0);
+  }
+  to {
+    transform: translate(-25%);
+  }
+}
+.partner-ticker-track {
+  animation: 38s linear infinite partner-ticker;
+}
+.partner-ticker:hover .partner-ticker-track {
+  animation-play-state: paused;
+}
+@keyframes partner-mono-in {
+  0% {
+    opacity: 0;
+    transform: translate(60px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.partner-mono {
+  animation: 0.7s cubic-bezier(0.22, 1, 0.36, 1) both partner-mono-in;
+}
+.partner-tab {
+  transition: background-color 0.35s, color 0.35s;
+}
 
-.partner-progress-bar {
-  transform-origin: left center;
-  animation: partner-progress linear forwards;
+@keyframes scroll-drop {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0;
+  }
+}
+.hero-scroll-drop {
+  animation: 2s cubic-bezier(0.45, 0, 0.55, 1) infinite scroll-drop;
+}
+
+.pit-chamfer {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+.pit-chamfer-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 6px) 0,
+    100% 6px,
+    100% 100%,
+    6px 100%,
+    0 calc(100% - 6px)
+  );
+}
+.pit-corner-wedge {
+  clip-path: polygon(0 0, 100% 0, 0 72%);
+}
+.pit-corner-wedge-sm {
+  clip-path: polygon(0 0, 100% 0, 0 68%);
+}
+.pit-wipe {
+  top: -1px;
+  bottom: -1px;
+  left: -40%;
+  width: 180%;
+  transform: translate3d(-125%, 0, 0) skewX(-22deg);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .pit-wipe,
+.group:focus-visible .pit-wipe {
+  transform: translate3d(0%, 0, 0) skewX(-22deg);
+}
+.pit-roll-top {
+  transform: translate3d(0, 0%, 0);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pit-roll-bot {
+  transform: translate3d(0, 125%, 0);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .pit-roll-top,
+.group:focus-visible .pit-roll-top {
+  transform: translate3d(0, -125%, 0);
+}
+.group:hover .pit-roll-bot,
+.group:focus-visible .pit-roll-bot {
+  transform: translate3d(0, 0%, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .ticker-track,
-  .partner-progress-bar {
+  .animate-marquee-slow,
+  .partner-brief-in,
+  .timeline-preview-in,
+  .partner-progress,
+  .partner-ticker-track,
+  .partner-mono,
+  .hero-scroll-drop {
     animation: none !important;
   }
+  .pit-wipe,
+  .pit-roll-top,
+  .pit-roll-bot {
+    transition: none !important;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
