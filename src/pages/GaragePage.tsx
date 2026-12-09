@@ -38,7 +38,7 @@ export function GaragePage() {
         index="03"
         eyebrow="The Garage"
         title="3D Chassis Lab &amp; Five Livery Views"
-        description="Inspect interactive Three.js geometry with live material swatches, exploded separation, and wireframe mode alongside all five orthographic and detail cutaway views."
+        description="Inspect the Hyundai Blue HGF1-27 3D chassis with clickable aero components, exploded assembly separation, lighting presets, and wireframe mode alongside all five orthographic and detail cutaway views."
       />
 
       <Showcase3DSection

@@ -771,3 +771,115 @@ export const CONCEPT_MILESTONES: ConceptMilestone[] = [
     imageAlt: 'Hyundai F1 concept driver wearpack front view',
   },
 ];
+
+export type ChassisComponentId =
+  | 'front-wing'
+  | 'wheel-assembly'
+  | 'suspension'
+  | 'halo-cockpit'
+  | 'sidepod'
+  | 'floor-venturi'
+  | 'engine-cover'
+  | 'rear-wing';
+
+export interface ChassisComponentSpec {
+  id: ChassisComponentId;
+  code: string;
+  name: string;
+  zone: string;
+  material: string;
+  partners: string;
+  summary: string;
+  explodeAxis: string;
+}
+
+export const CHASSIS_COMPONENTS: ChassisComponentSpec[] = [
+  {
+    id: 'front-wing',
+    code: '01',
+    name: 'Front Wing & Drop Nosecone',
+    zone: 'Front Aero Cascade',
+    material: 'T1000G CFRP + Red 2nd Flap Coat',
+    partners: 'Hyundai · Pirelli · Samsung · SK Hynix · S-Oil',
+    summary:
+      'Four-element gullwing front wing with titanium slot-gap stays, sculpted S-Oil endplates, and full drop-nose sponsor stack leading into the top pitot tube.',
+    explodeAxis: 'Slides Forward (-Z) + Flap Lift',
+  },
+  {
+    id: 'wheel-assembly',
+    code: '02',
+    name: '18" Pirelli P Zero & Aero Wheel Cover',
+    zone: 'Unsprung Corner Unit',
+    material: 'Medium Compound Rubber & Carbon Aero Disc',
+    partners: 'Pirelli P Zero Yellow Medium',
+    summary:
+      '18-inch racing slicks carrying curved yellow PIRELLI P ZERO sidewall markings, matte carbon wheel covers with yellow center-lock collars, and inner vented carbon-ceramic brakes.',
+    explodeAxis: 'Translates Outward (±X Axle)',
+  },
+  {
+    id: 'suspension',
+    code: '03',
+    name: 'Double-Wishbone & Pushrod Suspension',
+    zone: 'Front / Rear Kinematics',
+    material: 'Shrouded CFRP Arms & Titanium Pushrods',
+    partners: 'HGF1-27 Structural Geometry',
+    summary:
+      'Aerofoil twin-wishbone links paired with diagonal titanium pushrod struts connecting the corner uprights directly into the monocoque and gearbox casing.',
+    explodeAxis: 'Extracts Laterally Between Hub & Tub',
+  },
+  {
+    id: 'halo-cockpit',
+    code: '04',
+    name: 'Titanium Halo, Helmet #27 & OLED Wheel',
+    zone: 'Survival Cell Cockpit',
+    material: 'Grade-5 Titanium Loop, CFRP Grips & Cobalt Shell',
+    partners: 'Shinsegae · Driver #27 Lee Jeong-Woo',
+    summary:
+      'Hyundai Blue safety Halo topped by a Racing Red crown crest shielding the cobalt #27 helmet, dual-stalk aero mirrors, and butterfly steering wheel with rotary dials and shift LEDs.',
+    explodeAxis: 'Elevates Above Monocoque (+Y)',
+  },
+  {
+    id: 'sidepod',
+    code: '05',
+    name: 'Downwash Sidepod & Radiator Intake',
+    zone: 'Mid-Chassis Thermal Flank',
+    material: 'Gloss Hyundai Blue Composite & Titanium Vanes',
+    partners: 'Samsung Main Flank Wordmark',
+    summary:
+      'Sculpted piranha-mouth radiator duct with triple internal inlet vanes feeding clean airflow along the deep lower undercut beneath the sweeping Racing Red livery stripe.',
+    explodeAxis: 'Separates Outward From Tub (±X)',
+  },
+  {
+    id: 'floor-venturi',
+    code: '06',
+    name: 'Venturi Floor, Bargeboard & Diffuser',
+    zone: 'Ground-Effect Underfloor',
+    material: '3K Twill Carbon Fiber & Titanium Stays',
+    partners: 'KB Financial Group · Shinsegae · SK Hynix',
+    summary:
+      'Vertical front bargeboard fences carrying KB Financial Group feed underfloor Venturi tunnels, flanked by scrolled edge wings and ending in a six-tunnel rear diffuser.',
+    explodeAxis: 'Drops Vertically Beneath Chassis (-Y)',
+  },
+  {
+    id: 'engine-cover',
+    code: '07',
+    name: 'Monocoque, Airbox & #27 Engine Cover',
+    zone: 'Central Power Unit Cowl',
+    material: 'Satin Painted Carbon & Louvered Vents',
+    partners: 'Hyundai · N Line · Numeral #27',
+    summary:
+      'Arched roll-hoop airbox topped by the FIA broadcast T-Cam pod, shoulder cooling louver gills, dorsal shark fin with diagonal red slash, and #27 rear race numeral.',
+    explodeAxis: 'Tub Anchored; Airbox & Fin Lift (+Y)',
+  },
+  {
+    id: 'rear-wing',
+    code: '08',
+    name: 'Curved Swan-Neck Rear Wing & Exhaust',
+    zone: 'Rear Aero & Tailpipe Exit',
+    material: 'Swan-Neck Carbon Pylon & Titanium Exhaust',
+    partners: 'Hyundai · Samsung · Shinsegae International',
+    summary:
+      'Smooth-transition rear wing featuring a center V-notch DRS flap (HYUNDAI) over a SAMSUNG mainplane, central swan-neck pylon, twin wastegates, and FIA rain LED.',
+    explodeAxis: 'Translates Rearward (+Z) + DRS Lift',
+  },
+];

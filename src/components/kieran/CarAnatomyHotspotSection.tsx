@@ -1,100 +1,122 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { AnimatePresence, motion, useScroll, useTransform } from 'motion/react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, RotateCcw } from 'lucide-react';
-import { CAR_ANGLES } from '../../data/hyundaiF1Data';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, RotateCcw, X } from 'lucide-react';
+import {
+  CAR_ANGLES,
+  type ChassisComponentId,
+  THREE_MODELS,
+} from '../../data/hyundaiF1Data';
 import { ensureGsapScrollTrigger, useReducedMotion } from '../../hooks/useKieranMotion';
 import { PitButton, PitEditorialLink } from './PitButton';
+import { MediaFrame } from './SharedUI';
+
+const LazySceneViewport = lazy(() =>
+  import('../../three/ThreeStages').then((m) => ({ default: m.SceneViewport }))
+);
 
 interface AeroHotspot {
   id: string;
   code: string;
   label: string;
-  xPct: number;
-  yPct: number;
+  componentId: ChassisComponentId;
   angleId: string;
   partner: string;
   summary: string;
-  leaderTarget: { x: number; y: number };
+  anchorWorld: [number, number, number];
+  camera: { position: [number, number, number]; target: [number, number, number] };
 }
+
+const OVERVIEW_CAMERA: { position: [number, number, number]; target: [number, number, number] } = {
+  position: [1.68, 0.54, 2.36],
+  target: [0.0, -0.1, -0.04],
+};
 
 const AERO_HOTSPOTS: AeroHotspot[] = [
   {
     id: 'front-wing',
     code: '01',
     label: 'Front Wing & Endplate',
-    xPct: 92,
-    yPct: 74,
+    componentId: 'front-wing',
     angleId: 'nose',
     partner: 'S-Oil · Samsung · SK Hynix',
     summary:
-      'Multi-element front wing camber carrying S-Oil on the outer endplate and Samsung/SK Hynix across upper flaps.',
-    leaderTarget: { x: 38, y: 54 },
+      'Multi-element gull-wing front wing carrying S-Oil on the outer endplate and Samsung/SK Hynix across upper flaps ahead of the drop nosecone.',
+    anchorWorld: [0.35, -0.22, 1.11],
+    camera: { position: [1.34, 0.36, 2.12], target: [0.4, -0.18, 0.84] },
   },
   {
     id: 'floor-vane',
     code: '02',
     label: 'Floor Edge & Bargeboard',
-    xPct: 62,
-    yPct: 76,
+    componentId: 'floor-venturi',
     angleId: 'iso',
-    partner: 'KB Financial Group · Shinsegae',
+    partner: 'KB Financial Group · Shinsegae · SK Hynix',
     summary:
-      'Exposed Core Black (#000000) carbon ground-effect edge isolating institutional gold and crimson marks cleanly.',
-    leaderTarget: { x: 46, y: 62 },
+      'Exposed 3K twill carbon ground-effect bargeboard and Venturi skirt isolating institutional gold and crimson marks cleanly.',
+    anchorWorld: [0.46, -0.24, 0.04],
+    camera: { position: [1.74, 0.24, 1.32], target: [0.22, -0.2, -0.22] },
   },
   {
     id: 'sidepod',
     code: '03',
     label: 'Sculpted Sidepod Undercut',
-    xPct: 50,
-    yPct: 61,
+    componentId: 'sidepod',
     angleId: 'side',
     partner: 'Samsung Group',
     summary:
-      'Primary white wordmark spanning the satin Hyundai Blue (#081F48) sidepod curvature beneath Racing Red aero boundary.',
-    leaderTarget: { x: 44, y: 52 },
+      'Primary white wordmark spanning the satin Hyundai Blue (#081F48) sidepod curvature beneath the Racing Red aerodynamic boundary.',
+    anchorWorld: [0.42, -0.09, -0.18],
+    camera: { position: [1.96, 0.32, 0.88], target: [0.18, -0.12, -0.4] },
   },
   {
     id: 'engine-cover',
     code: '04',
     label: 'Airbox & Engine Cover',
-    xPct: 41,
-    yPct: 31,
+    componentId: 'engine-cover',
     angleId: 'side',
     partner: 'Hyundai · N-Line',
     summary:
-      'Stacked Hyundai emblem above the diagonal N-Line slash directly ahead of the #27 shark fin numeral.',
-    leaderTarget: { x: 39, y: 40 },
+      'Stacked Hyundai oval above the diagonal N-Line slash directly ahead of the trailing shark-fin #27 racing numeral.',
+    anchorWorld: [0.14, 0.04, -0.52],
+    camera: { position: [1.84, 0.48, 0.4], target: [0.12, 0.0, -0.68] },
   },
   {
     id: 'rear-drs',
     code: '05',
     label: 'Rear Wing & DRS Plane',
-    xPct: 11,
-    yPct: 39,
+    componentId: 'rear-wing',
     angleId: 'rear',
-    partner: 'Hyundai · Shinsegae',
+    partner: 'Hyundai · Samsung · Shinsegae',
     summary:
-      'High-downforce twin endplate cutout and upper DRS flap balanced for head-on and chase camera legibility.',
-    leaderTarget: { x: 36, y: 46 },
+      'Curved transition rear wing featuring a center V-notch DRS flap (HYUNDAI) over a SAMSUNG mainplane and swan-neck pylon.',
+    anchorWorld: [0.04, 0.2, -1.24],
+    camera: { position: [1.52, 0.62, 0.32], target: [0.34, 0.1, -1.18] },
   },
 ];
 
+function mapPartToZoneId(cid: ChassisComponentId | null): string | null {
+  if (!cid) return null;
+  if (cid === 'front-wing' || cid === 'wheel-assembly' || cid === 'suspension') return 'front-wing';
+  if (cid === 'floor-venturi') return 'floor-vane';
+  if (cid === 'sidepod') return 'sidepod';
+  if (cid === 'engine-cover' || cid === 'halo-cockpit') return 'engine-cover';
+  if (cid === 'rear-wing') return 'rear-drs';
+  return null;
+}
+
 export function CarAnatomyHotspotSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const pinElementsRef = useRef<Record<string, HTMLElement | null>>({});
   const reduced = useReducedMotion();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [pointerShift, setPointerShift] = useState({ x: 0, y: 0 });
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
-  const dollyY = useTransform(scrollYProgress, [0, 1], [34, -34]);
-  const dollyX = useTransform(scrollYProgress, [0, 1], [-22, 22]);
-  const dollyScale = useTransform(scrollYProgress, [0, 0.5, 1], [0.91, 1.03, 0.96]);
+  const chassisModel = THREE_MODELS[0];
+  const pinAnchors = useMemo(
+    () => AERO_HOTSPOTS.map((h) => ({ id: h.id, world: h.anchorWorld })),
+    []
+  );
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -104,50 +126,25 @@ export function CarAnatomyHotspotSection() {
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '[data-anatomy-left]',
-        { y: 36, clipPath: 'inset(100% 0% 0% 0%)', opacity: 0.25 },
+        { y: 32, opacity: 0.25 },
         {
           y: 0,
-          clipPath: 'inset(0% 0% 0% 0%)',
           opacity: 1,
           ease: 'none',
           force3D: true,
-          scrollTrigger: { trigger: el, start: 'top 92%', end: 'top 34%', scrub: true },
+          scrollTrigger: { trigger: el, start: 'top 92%', end: 'top 38%', scrub: true },
         }
       );
 
       gsap.fromTo(
         '[data-anatomy-right]',
-        { y: 36, opacity: 0.2 },
+        { y: 32, opacity: 0.25 },
         {
           y: 0,
           opacity: 1,
           ease: 'none',
           force3D: true,
-          scrollTrigger: { trigger: el, start: 'top 92%', end: 'top 34%', scrub: true },
-        }
-      );
-
-      gsap.fromTo(
-        '[data-anatomy-wipe]',
-        { clipPath: 'inset(0% 50% 0% 50%)' },
-        {
-          clipPath: 'inset(0% 0% 0% 0%)',
-          ease: 'none',
-          scrollTrigger: { trigger: el, start: 'top 86%', end: 'top 24%', scrub: true },
-        }
-      );
-
-      gsap.fromTo(
-        '[data-anatomy-reticle]',
-        { scale: 0, rotate: -45, opacity: 0 },
-        {
-          scale: 1,
-          rotate: 0,
-          opacity: 1,
-          duration: 0.55,
-          stagger: 0.08,
-          ease: 'back.out(2.2)',
-          scrollTrigger: { trigger: '[data-anatomy-wipe]', start: 'top 72%', once: true },
+          scrollTrigger: { trigger: el, start: 'top 92%', end: 'top 38%', scrub: true },
         }
       );
     }, el);
@@ -157,10 +154,10 @@ export function CarAnatomyHotspotSection() {
 
   const activeIdx = AERO_HOTSPOTS.findIndex((s) => s.id === selectedId);
   const activeSpot = activeIdx >= 0 ? AERO_HOTSPOTS[activeIdx] : null;
+  const hoveredSpot = AERO_HOTSPOTS.find((s) => s.id === hoveredId) ?? null;
   const matchedAngle = activeSpot
     ? CAR_ANGLES.find((a) => a.id === activeSpot.angleId) ?? CAR_ANGLES[0]
     : null;
-  const hoveredSpot = AERO_HOTSPOTS.find((s) => s.id === hoveredId) ?? null;
 
   useEffect(() => {
     if (!activeSpot) return;
@@ -191,25 +188,16 @@ export function CarAnatomyHotspotSection() {
       id="aero-anatomy"
       data-surface-polarity="dark"
       data-testid="car-anatomy-section"
-      onPointerMove={(e) => {
-        if (reduced || !activeSpot || e.pointerType === 'touch') return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const nx = (e.clientX - (rect.left + rect.width / 2)) / rect.width;
-        const ny = (e.clientY - (rect.top + rect.height / 2)) / rect.height;
-        setPointerShift({ x: nx * 16, y: ny * 10 });
-      }}
-      onPointerLeave={() => setPointerShift({ x: 0, y: 0 })}
       className="relative min-h-[82vh] overflow-hidden border-t border-[#F2F4F8]/12 bg-[#000000] px-5 py-20 text-[#F2F4F8] md:px-10 md:py-24"
     >
-      {/* Dynamic Atmospheric Floor Light reacting between Overview & Focus */}
       <div
         aria-hidden="true"
         data-parallax="0.12"
         className="pointer-events-none absolute inset-0 transition-opacity duration-700"
         style={{
           background: activeSpot
-            ? 'radial-gradient(ellipse 52% 56% at 32% 54%, rgba(8, 31, 72, 0.58) 0%, rgba(231, 59, 36, 0.08) 42%, rgba(0, 0, 0, 0) 74%)'
-            : 'radial-gradient(ellipse 68% 48% at 50% 60%, rgba(8, 31, 72, 0.48) 0%, rgba(0, 0, 0, 0) 74%)',
+            ? 'radial-gradient(ellipse 58% 58% at 34% 58%, rgba(22, 56, 118, 0.56) 0%, rgba(12, 34, 78, 0.28) 46%, rgba(0, 0, 0, 0) 76%)'
+            : 'radial-gradient(ellipse 72% 52% at 50% 62%, rgba(20, 52, 112, 0.52) 0%, rgba(10, 28, 66, 0.24) 48%, rgba(0, 0, 0, 0) 78%)',
         }}
       />
 
@@ -219,8 +207,8 @@ export function CarAnatomyHotspotSection() {
           <div data-anatomy-left className="will-change-transform">
             <p className="font-mono-data text-xs font-semibold tracking-[0.2em] uppercase text-[#A8B2C1]">
               {activeSpot
-                ? `WIND-TUNNEL INSPECTION · ZONE ${activeSpot.code} / 05`
-                : 'HGF1-27 CHASSIS ANATOMY · SELECT ANY RETICLE TO FOCUS'}
+                ? `COMPONENT DETAIL · ZONE ${activeSpot.code} / 05`
+                : 'HGF1-27 CHASSIS ANATOMY · CLICK ANY PIN OR PART FOR DETAILS'}
             </p>
             <h2 className="mt-2 font-display text-4xl font-extrabold tracking-tight uppercase text-[#F2F4F8] sm:text-6xl">
               Aero &amp; Partner Zoning
@@ -247,269 +235,186 @@ export function CarAnatomyHotspotSection() {
           </div>
         </div>
 
-        {/* Main Spatial Stage (Toggles Seamlessly Between Full Profile & In-Context Cutaway Focus) */}
-        <div className="relative mt-10 flex min-h-[460px] items-center justify-center lg:min-h-[520px]">
-          {/* Base Chassis Silhouette (Recedes smoothly into ambient depth when Focus Mode activates) */}
-          <motion.div
-            animate={
-              activeSpot
-                ? {
-                    opacity: 0.12,
-                    scale: reduced ? 1 : 0.94,
-                    filter: reduced ? 'blur(0px)' : 'blur(6px)',
-                  }
-                : { opacity: 1, scale: 1, filter: 'blur(0px)' }
-            }
-            transition={
-              reduced ? { duration: 0 } : { duration: 0.65, ease: [0.22, 1, 0.36, 1] }
-            }
-            className={`relative w-full max-w-[1140px] ${
-              activeSpot ? 'pointer-events-none hidden select-none lg:block' : 'z-20'
-            }`}
-          >
-            {/* Hover Micro-Telemetry Line */}
-            <div className="mb-4 h-6 text-center font-mono-data text-xs uppercase tracking-[0.18em]">
-              {hoveredSpot && !activeSpot ? (
-                <span className="text-[#E73B24]">
-                  {hoveredSpot.code} · {hoveredSpot.label} · {hoveredSpot.partner}
-                </span>
-              ) : (
-                <span className="text-[#A8B2C1]/70">
-                  Interactive Wind-Tunnel Surface Map
-                </span>
-              )}
+        {/* Constant-Width Steady 3D Studio Stage + Overlaid Component Notification */}
+        <div className="relative mt-6">
+          {/* Hover Status Strip */}
+          <div className="mb-2 h-5 font-mono-data text-xs uppercase tracking-[0.16em]">
+            {hoveredSpot ? (
+              <span className="text-[#E73B24]">
+                {hoveredSpot.code} · {hoveredSpot.label} · {hoveredSpot.partner}
+              </span>
+            ) : activeSpot ? (
+              <span className="text-[#A8B2C1]">
+                Inspecting Zone {activeSpot.code} · Press Esc or Full Chassis to reset view
+              </span>
+            ) : (
+              <span className="text-[#A8B2C1]/75">
+                Interactive Component Map · Click markers 01 to 05 on chassis
+              </span>
+            )}
+          </div>
+
+          <div className="relative h-[440px] w-full sm:h-[490px] lg:h-[540px]">
+            <div className="absolute inset-0">
+              <Suspense
+                fallback={
+                  <div className="flex h-full w-full items-center justify-center p-6">
+                    <MediaFrame
+                      src="/assets/car/06_f1_car_isometric_view.webp"
+                      alt="HGF1-27 3D stage loading preview"
+                      contain
+                      className="max-h-[420px] w-full"
+                    />
+                  </div>
+                }
+              >
+                <LazySceneViewport
+                  model={chassisModel}
+                  finish="hyundai-blue"
+                  lightingPreset="studio"
+                  explodeAmount={0}
+                  wireframe={false}
+                  autoRotate={false}
+                  interactiveOrbit={false}
+                  showTurntable={false}
+                  cameraPreset={activeSpot ? activeSpot.camera : OVERVIEW_CAMERA}
+                  selectedComponentId={activeSpot ? activeSpot.componentId : null}
+                  onSelectComponent={(cid) => {
+                    const mapped = mapPartToZoneId(cid);
+                    setSelectedId((prev) => (mapped === null ? null : mapped === prev ? null : mapped));
+                  }}
+                  pinAnchors={pinAnchors}
+                  pinElementsRef={pinElementsRef}
+                  backgroundHex="#000000"
+                  fallbackImage="/assets/car/06_f1_car_isometric_view.webp"
+                  fallbackAlt="HGF1-27 3D Aero Chassis"
+                />
+              </Suspense>
             </div>
 
-            <motion.div
-              data-anatomy-wipe
-              style={
-                reduced || activeSpot
-                  ? undefined
-                  : { y: dollyY, x: dollyX, scale: dollyScale }
-              }
-              className="relative inline-block w-full will-change-transform"
-            >
-              <img
-                src="/assets/car/06_f1_car_side_view.webp"
-                alt="HGF1-27 Concept Car Side Profile"
-                width={633}
-                height={158}
-                loading="lazy"
-                decoding="async"
-                className="w-full object-contain drop-shadow-[0_38px_52px_rgba(0,0,0,0.95)]"
-              />
-
-              {/* 5 Architectural Reticle Markers */}
-              {!activeSpot &&
-                AERO_HOTSPOTS.map((spot) => {
-                  const isHover = spot.id === hoveredId;
-                  return (
-                    <button
-                      key={spot.id}
-                      data-anatomy-reticle
-                      type="button"
-                      aria-label={`Inspect ${spot.label}`}
-                      onClick={() => setSelectedId(spot.id)}
-                      onMouseEnter={() => setHoveredId(spot.id)}
-                      onMouseLeave={() => setHoveredId(null)}
-                      onFocus={() => setHoveredId(spot.id)}
-                      onBlur={() => setHoveredId(null)}
-                      style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
-                      className="group absolute -translate-x-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center focus:outline-none"
+            {/* 5 Projected 3D Reticle Markers Locked Smoothly Onto Chassis Zones */}
+            <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+              {AERO_HOTSPOTS.map((spot) => {
+                const isSelected = spot.id === selectedId;
+                const isHover = spot.id === hoveredId;
+                return (
+                  <button
+                    key={spot.id}
+                    ref={(node) => {
+                      pinElementsRef.current[spot.id] = node;
+                    }}
+                    type="button"
+                    aria-label={`Inspect ${spot.code} ${spot.label}`}
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedId(isSelected ? null : spot.id)}
+                    onMouseEnter={() => setHoveredId(spot.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onFocus={() => setHoveredId(spot.id)}
+                    onBlur={() => setHoveredId(null)}
+                    style={{ left: '50%', top: '50%', opacity: 0 }}
+                    className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center transition-opacity duration-200 focus:outline-none"
+                  >
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center rounded-full border font-mono-data text-[10px] font-bold tabular-nums transition-transform duration-200 ${
+                        isSelected
+                          ? 'scale-115 border-[#F2F4F8] bg-[#E73B24] text-[#000000]'
+                          : isHover
+                            ? 'scale-110 border-[#E73B24] bg-[#081F48] text-[#F2F4F8]'
+                            : 'border-[#F2F4F8]/70 bg-[#081F48]/90 text-[#F2F4F8]'
+                      }`}
                     >
-                      {!reduced && (
-                        <span
-                          aria-hidden="true"
-                          className={`pointer-events-none absolute inset-1 rounded-full border transition-transform duration-300 ${
-                            isHover
-                              ? 'scale-125 border-[#E73B24]'
-                              : 'animate-ping border-[#F2F4F8]/35'
-                          }`}
-                        />
-                      )}
-                      <span
-                        className={`relative flex h-7 w-7 items-center justify-center rounded-full border font-mono-data text-[10px] font-bold tabular-nums transition-all duration-200 ${
-                          isHover
-                            ? 'scale-115 border-[#F2F4F8] bg-[#E73B24] text-[#000000]'
-                            : 'border-[#F2F4F8]/60 bg-[#081F48]/90 text-[#F2F4F8]'
-                        }`}
-                      >
-                        {spot.code}
-                      </span>
-                    </button>
-                  );
-                })}
-            </motion.div>
-          </motion.div>
+                      {spot.code}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-          {/* In-Context Cutaway Morph + Animated SVG Elbow Leader Line + Floating Unboxed HUD */}
+          {/* Smooth Floating Notification / Detail Drawer (Over Empty Stage Space, Zero Canvas Reflow!) */}
           <AnimatePresence mode="wait">
             {activeSpot && matchedAngle && (
-              <motion.div
+              <motion.aside
                 key={activeSpot.id}
-                initial={reduced ? { opacity: 1 } : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0 }}
-                transition={{ duration: reduced ? 0 : 0.25 }}
-                className="relative z-30 grid w-full grid-cols-1 items-center gap-10 lg:absolute lg:inset-0 lg:grid-cols-12"
+                data-testid="anatomy-component-notification"
+                aria-label={`Component detail notification for ${activeSpot.label}`}
+                initial={reduced ? { opacity: 1 } : { opacity: 0, x: 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, x: 20 }}
+                transition={
+                  reduced
+                    ? { duration: 0 }
+                    : { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
+                }
+                className="pointer-events-auto relative z-30 mt-4 border border-[#F2F4F8]/20 bg-[#081F48]/92 p-5 text-[#F2F4F8] shadow-2xl backdrop-blur-md lg:absolute lg:top-1/2 lg:right-2 lg:mt-0 lg:w-[420px] lg:-translate-y-1/2 lg:p-6"
               >
-                {/* SVG Architectural Elbow Leader Line connecting Cutaway Focal Node to Floating HUD */}
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 100 100"
-                  preserveAspectRatio="none"
-                  className="pointer-events-none absolute inset-0 z-20 hidden h-full w-full lg:block"
-                >
-                  <motion.path
-                    d={`M ${activeSpot.leaderTarget.x} ${activeSpot.leaderTarget.y} L ${
-                      activeSpot.leaderTarget.x + 11
-                    } 36 L 62 36`}
-                    fill="none"
-                    stroke="#E73B24"
-                    strokeWidth="0.22"
-                    initial={reduced ? { pathLength: 1 } : { pathLength: 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={
-                      reduced
-                        ? { duration: 0 }
-                        : { duration: 0.65, delay: 0.12, ease: [0.22, 1, 0.36, 1] }
-                    }
-                  />
-                  <motion.circle
-                    cx={activeSpot.leaderTarget.x}
-                    cy={activeSpot.leaderTarget.y}
-                    r="0.7"
-                    fill="#E73B24"
-                    initial={reduced ? { scale: 1 } : { scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={reduced ? { duration: 0 } : { delay: 0.08, duration: 0.3 }}
-                  />
-                  <motion.circle
-                    cx={activeSpot.leaderTarget.x}
-                    cy={activeSpot.leaderTarget.y}
-                    r="1.8"
-                    fill="none"
-                    stroke="#F2F4F8"
-                    strokeOpacity="0.45"
-                    strokeWidth="0.16"
-                    initial={reduced ? { scale: 1 } : { scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={reduced ? { duration: 0 } : { delay: 0.12, duration: 0.35 }}
-                  />
-                </svg>
-
-                {/* Left Unboxed Floating Cutaway Hero with Subtle Pointer Parallax */}
-                <motion.div
-                  initial={reduced ? false : { opacity: 0, scale: 0.88, x: -36 }}
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                    x: pointerShift.x,
-                    y: pointerShift.y,
-                  }}
-                  exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92, x: -24 }}
-                  transition={
-                    reduced
-                      ? { duration: 0 }
-                      : { type: 'spring', stiffness: 170, damping: 24 }
-                  }
-                  className="relative flex items-center justify-center py-6 lg:col-span-7"
-                >
-                  <img
-                    src={matchedAngle.image}
-                    alt={matchedAngle.title}
-                    loading="lazy"
-                    decoding="async"
-                    className="max-h-[360px] w-full max-w-[680px] object-contain drop-shadow-[0_38px_54px_rgba(8,31,72,0.75)]"
-                  />
-                </motion.div>
-
-                {/* Right Unboxed Floating Staggered HUD Typography (No Bordered Card Boxes!) */}
-                <motion.div
-                  initial={reduced ? false : { opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
-                  transition={
-                    reduced
-                      ? { duration: 0 }
-                      : { duration: 0.45, delay: 0.16, ease: [0.22, 1, 0.36, 1] }
-                  }
-                  className="relative z-30 space-y-6 lg:col-span-5 lg:pl-6"
-                >
+                <div className="flex items-start justify-between gap-3 border-b border-[#F2F4F8]/14 pb-3">
                   <div>
-                    <div className="flex items-center gap-3 font-mono-data text-xs uppercase tracking-[0.18em]">
-                      <span className="text-[#E73B24] font-bold">ZONE {activeSpot.code}</span>
-                      <span aria-hidden="true" className="text-[#F2F4F8]/30">
+                    <div className="flex flex-wrap items-center gap-2 font-mono-data text-[11px] uppercase tracking-[0.16em]">
+                      <span className="font-bold text-[#E73B24]">ZONE {activeSpot.code}</span>
+                      <span aria-hidden="true" className="text-[#F2F4F8]/35">
                         /
                       </span>
                       <span className="text-[#A8B2C1]">{activeSpot.partner}</span>
                     </div>
-
-                    <h3 className="mt-2 font-display text-4xl leading-[0.9] font-extrabold uppercase text-[#F2F4F8] sm:text-5xl">
+                    <h3 className="mt-1.5 font-display text-2xl leading-tight font-extrabold uppercase text-[#F2F4F8] sm:text-3xl">
                       {activeSpot.label}
                     </h3>
-
-                    <p className="mt-4 max-w-md text-sm leading-relaxed text-[#A8B2C1] md:text-base">
-                      {activeSpot.summary}
-                    </p>
                   </div>
 
-                  {/* Clean Hairline Spec Breakdown */}
-                  <dl className="divide-y divide-[#F2F4F8]/14 border-y border-[#F2F4F8]/14">
-                    {matchedAngle.highlights.map((hl, idx) => (
-                      <motion.div
-                        key={hl.zone}
-                        initial={reduced ? false : { opacity: 0, x: 14 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={
-                          reduced
-                            ? { duration: 0 }
-                            : { duration: 0.35, delay: 0.22 + idx * 0.08 }
-                        }
-                        className="py-3"
-                      >
-                        <dt className="font-mono-data text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F2F4F8]">
-                          {hl.zone}
-                        </dt>
-                        <dd className="mt-1 text-xs leading-relaxed text-[#A8B2C1]">
-                          {hl.detail}
-                        </dd>
-                      </motion.div>
-                    ))}
-                  </dl>
+                  <button
+                    type="button"
+                    aria-label="Close component detail"
+                    onClick={() => setSelectedId(null)}
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-[#F2F4F8]/20 bg-[#000000]/45 text-[#F2F4F8] transition-colors hover:border-[#E73B24] hover:text-[#E73B24]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
 
-                  {/* Minimalist In-Stage Controls */}
-                  <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-                    <div className="flex items-center gap-4">
-                      <button
-                        type="button"
-                        aria-label="Previous zone"
-                        onClick={() => handleStep(-1)}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 font-mono-data text-xs uppercase tracking-[0.14em] text-[#A8B2C1] transition-colors hover:text-[#F2F4F8]"
-                      >
-                        <ArrowLeft className="h-4 w-4 text-[#E73B24]" aria-hidden="true" />
-                        <span>Prev</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Next zone"
-                        onClick={() => handleStep(1)}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 font-mono-data text-xs uppercase tracking-[0.14em] text-[#A8B2C1] transition-colors hover:text-[#F2F4F8]"
-                      >
-                        <span>Next</span>
-                        <ArrowRight className="h-4 w-4 text-[#E73B24]" aria-hidden="true" />
-                      </button>
+                <p className="mt-3 text-sm leading-relaxed text-[#E2E8F0]">{activeSpot.summary}</p>
+
+                <dl className="mt-4 divide-y divide-[#F2F4F8]/14 border-y border-[#F2F4F8]/14">
+                  {matchedAngle.highlights.map((hl) => (
+                    <div key={hl.zone} className="py-2.5">
+                      <dt className="font-mono-data text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F2F4F8]">
+                        {hl.zone}
+                      </dt>
+                      <dd className="mt-0.5 text-xs leading-relaxed text-[#A8B2C1]">{hl.detail}</dd>
                     </div>
+                  ))}
+                </dl>
 
-                    <PitEditorialLink
-                      to={`/garage?angle=${matchedAngle.id}`}
-                      icon={<ArrowUpRight className="h-4 w-4 text-[#E73B24]" aria-hidden="true" />}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      aria-label="Previous zone"
+                      onClick={() => handleStep(-1)}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#F2F4F8]/20 bg-[#000000]/40 px-3 font-mono-data text-xs uppercase tracking-[0.12em] text-[#F2F4F8] transition-colors hover:border-[#E73B24]"
                     >
-                      Inspect Cutaway in Garage
-                    </PitEditorialLink>
+                      <ArrowLeft className="h-3.5 w-3.5 text-[#E73B24]" aria-hidden="true" />
+                      <span>Prev</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next zone"
+                      onClick={() => handleStep(1)}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 border border-[#F2F4F8]/20 bg-[#000000]/40 px-3 font-mono-data text-xs uppercase tracking-[0.12em] text-[#F2F4F8] transition-colors hover:border-[#E73B24]"
+                    >
+                      <span>Next</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-[#E73B24]" aria-hidden="true" />
+                    </button>
                   </div>
-                </motion.div>
-              </motion.div>
+
+                  <PitEditorialLink
+                    to={`/garage?angle=${matchedAngle.id}`}
+                    icon={<ArrowUpRight className="h-4 w-4 text-[#E73B24]" aria-hidden="true" />}
+                  >
+                    Open in 3D Garage
+                  </PitEditorialLink>
+                </div>
+              </motion.aside>
             )}
           </AnimatePresence>
         </div>
@@ -548,7 +453,7 @@ export function CarAnatomyHotspotSection() {
                 )}
                 <span
                   className={`font-mono-data text-[10px] tabular-nums ${
-                    selected ? 'text-[#E73B24] font-bold' : 'text-[#A8B2C1]/70'
+                    selected ? 'font-bold text-[#E73B24]' : 'text-[#A8B2C1]/70'
                   }`}
                 >
                   {spot.code}
