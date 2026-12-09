@@ -111,7 +111,7 @@ let sharedBlenderGltfPromise = null;
 function loadSharedBlenderCar() {
   if (!sharedBlenderGltfPromise) {
     const loader = new GLTFLoader();
-    const modelUrl = new URL('../assets/hgf1_27.glb', import.meta.url).href;
+    const modelUrl = new URL('../../assets/models/hgf1_27_showroom.glb', import.meta.url).href;
     sharedBlenderGltfPromise = new Promise((resolve) => {
       loader.load(
         modelUrl,
@@ -151,6 +151,7 @@ export class FormulaCar {
     this.shiftLeds = [];
     this.sidewallMat = null;
     this.glbSidewallMat = null;
+    this.glbTireStickerMat = null;
     this.compoundId = 'medium';
     this.compoundTextures = {};
     this.exhaustFlame = null;
@@ -198,43 +199,118 @@ export class FormulaCar {
     if (!gltf || !gltf.scene) return;
 
     const sceneClone = gltf.scene.clone(true);
-    const { primaryColor, accentColor, wingAccentColor, isGhost } = this.livery;
-    const primaryCol = new THREE.Color(primaryColor);
-    const accentCol = new THREE.Color(accentColor);
-    const wingCol = new THREE.Color(wingAccentColor);
+    const { primaryColor, accentColor, wingAccentColor, isGhost, number, isTeammate } = this.livery;
+    const isHyundaiTeam = number === '27' || Boolean(isTeammate);
+    const primaryCol = new THREE.Color(isHyundaiTeam ? 0x163984 : primaryColor);
+    const accentCol = new THREE.Color(number === '27' ? 0xdc0f02 : accentColor);
+    const wingCol = new THREE.Color(number === '27' ? 0xdc0f02 : wingAccentColor);
     const compoundCfg = TYRE_COMPOUNDS[this.compoundId] || TYRE_COMPOUNDS.medium;
 
     const clonedRotorMats = [];
     let clonedRainLightMat = null;
     let clonedSidewallMat = null;
+    let clonedTireStickerMat = null;
     const matCache = new Map();
 
-    // Clone & skin every material per car instance so all 6 rivals keep unique liveries
+    // Clone & skin every material per car instance so all 6 rivals keep unique liveries & #27 matches 3D Garage 1:1
     sceneClone.traverse((node) => {
       if (!node.isMesh || !node.material) return;
       node.castShadow = !isGhost;
       node.receiveShadow = !isGhost;
 
       const srcMat = node.material;
+      const mName = srcMat.name || '';
+      const nodeName = node.name || '';
+
+      // Hide Hyundai/sponsor/27 body decals on non-Hyundai rival AI cars, and hide #27 numerals on teammate #28
+      if (mName.startsWith('Decal_') && !mName.startsWith('Decal_Tire')) {
+        if (!isHyundaiTeam || (isTeammate && (nodeName === 'Decal_Nose_27' || nodeName.startsWith('Decal_Tail_27_')))) {
+          node.visible = false;
+          return;
+        }
+      }
+
       let mat = matCache.get(srcMat);
       if (!mat) {
-        mat = srcMat.clone();
-        const mName = srcMat.name || '';
-        if (mName.startsWith('HyundaiBlue_Paint')) {
-          mat.color.copy(primaryCol);
-          mat.metalness = 0.45;
-          mat.roughness = 0.3;
+        if (mName.startsWith('Decal_') && srcMat.map) {
+          mat = srcMat.clone();
+          mat.map = srcMat.map;
+          mat.map.anisotropy = 4;
+          mat.map.needsUpdate = true;
+          mat.polygonOffset = true;
+          mat.polygonOffsetFactor = -2;
+          mat.polygonOffsetUnits = -2;
+          mat.transparent = true;
+          mat.depthWrite = false;
+          mat.alphaTest = 0.04;
+          mat.side = THREE.DoubleSide;
+          if (mName.startsWith('Decal_Tire')) {
+            mat.roughness = 0.72;
+            mat.metalness = 0.0;
+            mat.envMapIntensity = 0.14;
+            mat.color.setHex(compoundCfg.id === 'soft' ? 0xff5a42 : 0xffffff);
+            clonedTireStickerMat = mat;
+          } else {
+            mat.roughness = 0.24;
+            mat.metalness = 0.04;
+            mat.envMapIntensity = 0.35;
+            mat.color.setHex(0xffffff);
+          }
+        } else if (mName.startsWith('HyundaiBlue_Paint')) {
+          mat = new THREE.MeshPhysicalMaterial({
+            name: mName,
+            color: primaryCol,
+            metalness: 0.14,
+            roughness: 0.24,
+            clearcoat: 0.95,
+            clearcoatRoughness: 0.1,
+            envMapIntensity: 0.92,
+          });
         } else if (mName.startsWith('RacingRed_Accent')) {
-          mat.color.copy(accentCol);
+          mat = new THREE.MeshPhysicalMaterial({
+            name: mName,
+            color: accentCol,
+            metalness: 0.12,
+            roughness: 0.24,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.1,
+            envMapIntensity: 0.8,
+          });
         } else if (mName.startsWith('Wing_Accent')) {
-          mat.color.copy(wingCol);
-        } else if (mName.startsWith('Tire_SidewallRing')) {
-          mat.color.set(compoundCfg.ringHex);
-          clonedSidewallMat = mat;
-        } else if (mName.startsWith('RainLight_Mat')) {
-          clonedRainLightMat = mat;
-        } else if (mName.startsWith('BrakeDisc_')) {
-          clonedRotorMats.push(mat);
+          mat = new THREE.MeshPhysicalMaterial({
+            name: mName,
+            color: wingCol,
+            metalness: 0.12,
+            roughness: 0.24,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.1,
+            envMapIntensity: 0.8,
+          });
+        } else {
+          mat = srcMat.clone();
+          if (mName.startsWith('Carbon_3K')) {
+            mat.color.setHex(0x181c24);
+            mat.metalness = 0.14;
+            mat.roughness = 0.46;
+            mat.envMapIntensity = 0.4;
+          } else if (mName.startsWith('AeroCover_Mat')) {
+            mat.color.setHex(0x0b0d12);
+            mat.metalness = 0.08;
+            mat.roughness = 0.68;
+            mat.envMapIntensity = 0.18;
+          } else if (mName.startsWith('Tire_Rubber')) {
+            mat.color.setHex(0x090a0d);
+            mat.metalness = 0.0;
+            mat.roughness = 0.94;
+            mat.envMapIntensity = 0.06;
+          } else if (mName.startsWith('Tire_YellowRing') || mName.startsWith('Tire_SidewallRing')) {
+            mat.color.set(compoundCfg.ringHex);
+            clonedSidewallMat = mat;
+          } else if (mName.startsWith('RainLight_Mat')) {
+            clonedRainLightMat = mat;
+          } else if (mName.startsWith('BrakeDisc_')) {
+            clonedRotorMats.push(mat);
+          }
         }
         matCache.set(srcMat, mat);
       }
@@ -271,12 +347,6 @@ export class FormulaCar {
     this.fallbackWheelGroup.visible = false;
     this.chassis.add(sceneClone);
 
-    // Keep nosecone number plate decal cleanly visible atop sculpted nose
-    const decalPlate = this.fallbackBodyGroup.getObjectByName('NoseDecalPlate');
-    if (decalPlate) {
-      this.chassis.add(decalPlate);
-    }
-
     if (steerFL) this.frontLeftPivot = steerFL;
     if (steerFR) this.frontRightPivot = steerFR;
     if (newWheels.length === 4) this.wheels = newWheels;
@@ -288,6 +358,7 @@ export class FormulaCar {
     if (clonedRainLightMat) this.rainLightMat = clonedRainLightMat;
     if (clonedRotorMats.length > 0) this.rotorMats = clonedRotorMats;
     if (clonedSidewallMat) this.glbSidewallMat = clonedSidewallMat;
+    if (clonedTireStickerMat) this.glbTireStickerMat = clonedTireStickerMat;
   }
 
   setTyreCompound(compoundId) {
@@ -297,6 +368,10 @@ export class FormulaCar {
     if (this.glbSidewallMat) {
       this.glbSidewallMat.color.set(cfg.ringHex);
       this.glbSidewallMat.needsUpdate = true;
+    }
+    if (this.glbTireStickerMat) {
+      this.glbTireStickerMat.color.setHex(cfg.id === 'soft' ? 0xff5a42 : 0xffffff);
+      this.glbTireStickerMat.needsUpdate = true;
     }
 
     if (!this.sidewallMat) return;
